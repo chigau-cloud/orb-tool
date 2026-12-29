@@ -39,8 +39,8 @@
           { value: 'dotted', label: 'Dotted bezel' }, { value: 'ticks', label: 'Ticks' }, { value: 'reticle', label: 'Reticle' },
           { value: 'grid', label: 'Grid' }, { value: 'halftone', label: 'Halftone' }, { value: 'scanlines', label: 'Scanlines' },
         ] },
-      { type: 'colors', items: [
-        { key: 'wrapColor', label: 'Line colour', def: '#FFFFFF', tip: 'Colour of the wrapper lines and dots. Glass and scanlines ignore it: they are light and shadow.' },
+      { type: 'colors', when: (v) => !['none', 'glass', 'scanlines'].includes(v.wrapper), items: [
+        { key: 'wrapColor', label: 'Line colour', def: '#FFFFFF', tip: 'Colour of the wrapper lines and dots.' },
       ] },
     ] },
     { id: 'shell', title: 'Shell', styles: ['plasma'], controls: [
@@ -58,7 +58,7 @@
       { key: 'rayBrightness', label: 'Brightness', min: 0, max: 300, step: 1, def: 127, unit: '%', tip: 'Glow of the filaments relative to the shell.' },
       { key: 'rayHue', label: 'Hue shift', min: 0, max: 360, step: 1, def: 0, unit: '°', tip: 'Rotates the filament colours around the colour wheel.' },
       { key: 'raySeed', label: 'Seed', min: 0, max: 999, step: 1, def: 797, unit: '', tip: 'Picks the starting direction of every filament. The same seed always gives the same orb.' },
-      { type: 'button', action: 'shuffle', label: 'Shuffle rays', icon: 'shuffle' },
+      { type: 'button', action: 'shuffle', label: 'Shuffle rays (S)', icon: 'shuffle' },
     ] },
     { id: 'marble', title: 'Marble', styles: ['marble'], controls: [
       { type: 'colors', items: [
@@ -70,7 +70,7 @@
       { key: 'marbleRough', label: 'Roughness', min: 0, max: 100, step: 1, def: 10, unit: '%', tip: 'Blurs the reflections. 0 = mirror-sharp glass, high = frosted.' },
       { key: 'marbleScale', label: 'Pattern scale', min: 25, max: 400, step: 1, def: 140, unit: '%', tip: 'Size of the pattern inside. Higher = smaller, busier shapes.' },
       { key: 'marbleSeed', label: 'Seed', min: 0, max: 999, step: 1, def: 128, unit: '', tip: 'Picks the pattern. The same seed always gives the same marble.' },
-      { type: 'button', action: 'shuffleMarble', label: 'Shuffle marble', icon: 'shuffle' },
+      { type: 'button', action: 'shuffleMarble', label: 'Shuffle marble (S)', icon: 'shuffle' },
     ] },
     { id: 'volume', title: 'Volume', styles: ['marble'], controls: [
       { key: 'marbleDepth', label: 'Depth', min: 10, max: 150, step: 1, def: 60, unit: '%', tip: 'How far into the marble you can see. Deeper = more layered, 3D look.' },
@@ -406,7 +406,7 @@
 
   /* ── controls ── */
   const handlers = {
-    onChange(key, v) { values[key] = v; dirty = true; save(); if (key === 'loop') updateVideoNote(); if (key === 'transparent') syncTransparent(); thumbsFor(key); },
+    onChange(key, v) { values[key] = v; dirty = true; save(); panel.sync(values); if (key === 'loop') updateVideoNote(); if (key === 'transparent') syncTransparent(); thumbsFor(key); },
     onInteract(on) { setInteracting(on); },
     onCollapse(id, v) { ui.collapsed[id] = v; save(); },
     onResetSection(id) { applyValues(defaults(id)); if (id === 'fluid') delete fluidStore[values.style]; },
@@ -421,6 +421,7 @@
   };
   const panel = window.OrbPanel.buildPanel(document.getElementById('sections'), SCHEMA, ui, handlers);
   panel.set(values);
+  panel.sync(values);
   panel.setStyle(values.style);
   /* compact picker for narrow windows; the left dock replaces it on wide ones */
   const stylePicker = window.OrbPanel.buildStylePicker(document.getElementById('style-picker'), STYLES, values.style, setStyle);
@@ -444,6 +445,7 @@
       setFluidDefaults(id);
       Object.assign(values, fluidValues(id));
       panel.set(values);
+      panel.sync(values);
     }
     stylePicker.set(id);
     dock.set(id);
@@ -461,13 +463,13 @@
   undoBtn.title = isMac ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)';
   redoBtn.title = isMac ? 'Redo (⇧⌘Z)' : 'Redo (Ctrl+Shift+Z)';
   function syncHistory() {
-    undoBtn.setAttribute('aria-disabled', String(!hist.past.length));
-    redoBtn.setAttribute('aria-disabled', String(!hist.future.length));
+    undoBtn.disabled = !hist.past.length;
+    redoBtn.disabled = !hist.future.length;
   }
   function travel(from, to) {
-    if (recording || interacting > 0) return;
+    if (recording || interacting > 0) return false;
     recordHistory(); /* a change made a moment ago counts as its own step */
-    if (!hist[from].length) return;
+    if (!hist[from].length) return false;
     const target = hist[from].pop();
     hist[to].push(hist.now);
     const s = JSON.parse(target);
@@ -480,6 +482,7 @@
     Object.assign(values, s.values);
     setFluidDefaults(values.style);
     panel.set(values);
+    panel.sync(values);
     panel.setStyle(values.style);
     stylePicker.set(values.style);
     dock.set(values.style);
@@ -491,9 +494,10 @@
     dirty = true;
     save();
     if (shared) queueAllThumbs(); else { queueThumb(prev); queueThumb(values.style); }
+    return true;
   }
-  const undo = () => travel('past', 'future');
-  const redo = () => travel('future', 'past');
+  const undo = () => { if (travel('past', 'future')) toast('Undo'); };
+  const redo = () => { if (travel('future', 'past')) toast('Redo'); };
   undoBtn.addEventListener('click', undo);
   redoBtn.addEventListener('click', redo);
 
@@ -503,6 +507,7 @@
   function applyValues(obj) {
     Object.assign(values, obj);
     panel.set(values);
+    panel.sync(values);
     dirty = true;
     save();
     updateVideoNote();
@@ -811,6 +816,10 @@
     if (typing || recording || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
     else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); setPanelOpen(!ui.panelOpen); }
+    else if (e.key === 's' || e.key === 'S') {
+      const a = { plasma: 'shuffle', marble: 'shuffleMarble' }[values.style];
+      if (a) { e.preventDefault(); handlers.onAction(a); }
+    }
     else if (e.key === '1' || e.key === '2' || e.key === '3') { e.preventDefault(); setAgentState(Core.STATES[Number(e.key) - 1]); }
   });
 

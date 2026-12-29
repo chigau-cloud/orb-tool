@@ -15,7 +15,7 @@ Plain HTML, CSS and JavaScript with raw WebGL. No build step, no dependencies.
 - **Wrappers**: glass bubble, ring, dotted bezel, ticks, reticle, grid, halftone, scanlines.
 - **Transparent background** for PNG and code exports.
 - **Export**: PNG, WebM/MP4 loop, or a self-contained HTML/JS embed with `setState()`, `setVolumes()` and `set()`.
-- Settings are saved in your browser. `Space` plays or pauses, `H` hides the panels, `Cmd`/`Ctrl`+`Z` undoes, double-click a slider to reset it.
+- Settings are saved in your browser. `Space` plays or pauses, `H` hides the panels, `S` shuffles Plasma and Marble, `Cmd`/`Ctrl`+`Z` undoes, double-click a slider to reset it.
 
 ## Run it
 
@@ -30,6 +30,6 @@ python3 -m http.server 4173
 
 This tool builds on work by zzzzshawn (Orbkit), LerSent001 and Matt
 Rossman / Codrops. See [CREDITS.md](CREDITS.md) for every source, and the
-in-tool ⓘ button for a summary.
+Licences & credits link in the tool for a summary.
 
 The code is [MIT](LICENSE). Keep the third-party MIT notices with any copy.

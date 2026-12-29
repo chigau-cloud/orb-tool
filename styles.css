@@ -437,16 +437,31 @@ body.is-transparent #orb {
   background: #262626;
   border: 1px solid #333;
   border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   color: var(--text);
   font-size: 11px; line-height: 1.4;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 100ms ease;
+  transform: translateY(3px) scale(0.98);
+  transform-origin: 50% 100%;
+  /* exit: quick fade, no travel */
+  transition: opacity 90ms ease-in, transform 0s linear 90ms;
 }
-.tooltip.is-visible { opacity: 1; }
+.tooltip[data-side="bottom"] { transform: translateY(-3px) scale(0.98); transform-origin: 50% 0; }
+.tooltip.is-visible {
+  opacity: 1; transform: none;
+  /* enter: short fade + slide toward the icon */
+  transition: opacity 140ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tooltip.no-anim { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tooltip, .tooltip[data-side="bottom"] { transform: none; }
+  .tooltip.is-visible { transition: opacity 100ms linear; }
+}
 
 .toast {
-  position: fixed; left: 50%; top: 16px; z-index: 30;
+  position: fixed; top: 60px; z-index: 30; /* below the agent state bar, centred on the orb */
+  left: calc(var(--dock-x, 0px) + (100vw - var(--dock-x, 0px) - var(--panel-x, 0px)) / 2);
   transform: translate(-50%, -8px);
   padding: 7px 12px;
   background: #262626; border: 1px solid #333; border-radius: 8px;
@@ -484,11 +499,13 @@ body.is-transparent #orb {
 .credit-note { color: #f2b85a; }
 .credit-footer { margin-top: 14px; }
 
-.panel-top { gap: 2px; }
+/* header: title on the left, undo/redo grouped on the right, then a gap before hide */
 .panel-top .panel-title { margin-right: auto; }
 .panel-top .icon-btn { color: var(--muted); }
+.panel-top .icon-btn + .icon-btn { margin-left: 2px; }
 .panel-top .icon-btn:hover { color: var(--text); }
-.panel-top .icon-btn[aria-disabled="true"] { color: #444; background: none; cursor: default; }
+.panel-top .icon-btn:disabled { opacity: 0.35; cursor: default; background: none; color: var(--faint); }
+#redo { margin-right: 8px; }
 /* the left panel is hidden on narrow windows, so its credits button moves here */
 @media (min-width: 900px) { .panel-top .narrow-only { display: none; } }
 .credits-dialog {
@@ -508,3 +525,13 @@ body.is-transparent #orb {
   .credits-dialog[open] { animation: credits-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   @keyframes credits-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
 }
+
+/* sits under the styles, level with the panel's action row */
+.dock-foot { flex: none; padding: 12px 10px; border-top: 1px solid var(--divider); }
+.dock-credits-btn {
+  display: block; width: 100%; min-height: 30px; padding: 0 4px; border-radius: 8px;
+  font-size: 11px; text-align: left; color: var(--muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+.dock-credits-btn:hover { background: #1b1b1b; color: var(--text); }
+.dock-credits-btn:focus-visible { outline: 2px solid #5b5bd6; outline-offset: -2px; }

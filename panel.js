@@ -16,35 +16,76 @@
     return n;
   }
 
-  /* One shared tooltip, positioned with fixed coords so the scrolling panel never clips it. */
+  /* One shared tooltip, positioned with fixed coords so the scrolling panel never clips it.
+     Timing follows Notion/Attio-style tooltips: a short hover intent delay before the first
+     one, then a "warm" window where moving to the next help icon swaps instantly (no
+     replayed fade), a quick fade-and-slide on enter and a faster fade on exit. */
+  const OPEN_DELAY = 200;   /* hover intent before the first tooltip */
+  const WARM_FOR = 450;     /* after a tooltip closes, the next one opens without delay */
   const tip = el('div', 'tooltip');
   tip.setAttribute('role', 'tooltip');
   tip.id = 'orb-tooltip';
   document.body.appendChild(tip);
-  function showTip(anchor, text) {
-    tip.textContent = text;
-    tip.classList.add('is-visible');
+  let openTimer = 0, current = null, warmUntil = 0;
+
+  function place(anchor) {
     const r = anchor.getBoundingClientRect();
     const w = tip.offsetWidth, h = tip.offsetHeight;
     let x = r.left + r.width / 2 - w / 2;
     x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
-    let y = r.top - h - 8;
-    if (y < 8) y = r.bottom + 8;
-    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    let y = r.top - h - 8, side = 'top';
+    if (y < 8) { y = r.bottom + 8; side = 'bottom'; }
+    tip.style.left = Math.round(x) + 'px';
+    tip.style.top = Math.round(y) + 'px';
+    tip.dataset.side = side;
+  }
+  function open(anchor, text, instant) {
+    clearTimeout(openTimer);
+    if (current && current !== anchor) current.removeAttribute('aria-describedby');
+    const swap = tip.classList.contains('is-visible');
+    tip.textContent = text;
+    place(anchor);
+    current = anchor;
     anchor.setAttribute('aria-describedby', tip.id);
+    if (swap || instant) {
+      /* already open or warm: move without replaying the entrance */
+      tip.classList.add('no-anim');
+      tip.classList.add('is-visible');
+      void tip.offsetWidth;
+      tip.classList.remove('no-anim');
+    } else {
+      tip.classList.add('is-visible');
+    }
+  }
+  function showTip(anchor, text, immediate) {
+    clearTimeout(openTimer);
+    const warm = tip.classList.contains('is-visible') || performance.now() < warmUntil;
+    if (immediate || warm) { open(anchor, text, warm); return; }
+    openTimer = setTimeout(() => open(anchor, text, false), OPEN_DELAY);
   }
   function hideTip(anchor) {
+    clearTimeout(openTimer);
+    if (anchor && anchor !== current) return;
+    if (tip.classList.contains('is-visible')) warmUntil = performance.now() + WARM_FOR;
     tip.classList.remove('is-visible');
-    if (anchor) anchor.removeAttribute('aria-describedby');
+    if (current) current.removeAttribute('aria-describedby');
+    current = null;
   }
+  /* any click, scroll or Escape dismisses it, like the references */
+  document.addEventListener('pointerdown', () => { hideTip(); warmUntil = 0; }, true);
+  document.addEventListener('scroll', () => hideTip(), true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+
   function helpButton(label, text) {
     const b = el('button', 'help', '?');
     b.type = 'button';
     b.setAttribute('aria-label', 'About ' + label + ': ' + text);
-    b.addEventListener('mouseenter', () => showTip(b, text));
-    b.addEventListener('mouseleave', () => hideTip(b));
-    b.addEventListener('focus', () => showTip(b, text));
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') showTip(b, text, false); });
+    b.addEventListener('pointerleave', () => hideTip(b));
+    /* keyboard focus shows it right away; a click-focus doesn't re-open it */
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showTip(b, text, true); });
     b.addEventListener('blur', () => hideTip(b));
+    b.addEventListener('click', () => (current === b ? hideTip(b) : open(b, text, false)));
     return b;
   }
 
@@ -318,6 +359,7 @@
   function buildPanel(root, schema, ui, h) {
     const setters = {};
     const scoped = []; /* [node, styles[]] shown only for those styles */
+    const conditional = []; /* [node, when(values)] shown only while it applies; values are kept */
     schema.forEach((sec) => {
       const section = el('section', 'section');
       if (sec.styles) scoped.push([section, sec.styles]);
@@ -354,6 +396,7 @@
             pair.appendChild(f.node);
           });
           if (c.styles) scoped.push([pair, c.styles]);
+          if (c.when) conditional.push([pair, c.when]);
           inner.appendChild(pair);
         } else {
           const r = c.type === 'select' ? selectRow(c, h) : c.type === 'toggle' ? toggleRow(c, h) : sliderRow(c, h);
@@ -381,6 +424,7 @@
 
     return {
       set(values) { Object.keys(setters).forEach((k) => { if (k in values) setters[k](values[k]); }); },
+      sync(values) { conditional.forEach(([node, when]) => { node.hidden = !when(values); }); },
       /* hide controls and sections that don't apply; their values are kept */
       setStyle(style) { scoped.forEach(([node, styles]) => { node.hidden = !styles.includes(style); }); },
     };
