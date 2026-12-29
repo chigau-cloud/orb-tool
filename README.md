@@ -15,7 +15,7 @@ Plain HTML, CSS and JavaScript with raw WebGL. No build step, no dependencies.
 - **Wrappers**: glass bubble, ring, dotted bezel, ticks, reticle, grid, halftone, scanlines.
 - **Transparent background** for PNG and code exports.
 - **Export**: PNG, WebM/MP4 loop, or a self-contained HTML/JS embed with `setState()`, `setVolumes()` and `set()`.
-- Settings are saved in your browser. `Space` plays or pauses, `H` hides the panel, double-click a slider to reset it.
+- Settings are saved in your browser. `Space` plays or pauses, `H` hides the panels, `Cmd`/`Ctrl`+`Z` undoes, double-click a slider to reset it.
 
 ## Run it
 

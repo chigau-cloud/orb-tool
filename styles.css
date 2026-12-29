@@ -484,8 +484,13 @@ body.is-transparent #orb {
 .credit-note { color: #f2b85a; }
 .credit-footer { margin-top: 14px; }
 
+.panel-top { gap: 2px; }
 .panel-top .panel-title { margin-right: auto; }
-.panel-credits-btn { margin-right: 4px; }
+.panel-top .icon-btn { color: var(--muted); }
+.panel-top .icon-btn:hover { color: var(--text); }
+.panel-top .icon-btn[aria-disabled="true"] { color: #444; background: none; cursor: default; }
+/* the left panel is hidden on narrow windows, so its credits button moves here */
+@media (min-width: 900px) { .panel-top .narrow-only { display: none; } }
 .credits-dialog {
   width: min(360px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 32px));
   margin: auto; padding: 0;

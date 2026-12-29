@@ -314,8 +314,32 @@
     panelOpen: stored.ui && typeof stored.ui.panelOpen === 'boolean' ? stored.ui.panelOpen : true,
     collapsed: (stored.ui && stored.ui.collapsed && typeof stored.ui.collapsed === 'object') ? stored.ui.collapsed : {},
   };
+  /* ── undo history ──
+   * Snapshots of the look: every setting, the style and each fluid's own tuning. Not the agent
+   * state, which is a preview mode. Changes are gathered until things go quiet, so one slider
+   * drag or a run of arrow-key nudges is a single step. Kept for this session only. */
+  const HISTORY_MAX = 100;
+  const hist = { past: [], now: '', future: [], timer: 0 };
+  const snapshot = () => JSON.stringify({ values: Object.assign({}, values, { state: undefined }), fluid: fluidStore });
+  function queueHistory() {
+    clearTimeout(hist.timer);
+    hist.timer = setTimeout(recordHistory, 350);
+  }
+  function recordHistory() {
+    clearTimeout(hist.timer);
+    if (!hist.now) return;
+    if (interacting > 0) { queueHistory(); return; }
+    const s = snapshot();
+    if (s === hist.now) return;
+    hist.past.push(hist.now);
+    if (hist.past.length > HISTORY_MAX) hist.past.shift();
+    hist.now = s;
+    hist.future = [];
+    syncHistory();
+  }
   let saveTimer = 0;
   function save() {
+    queueHistory();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ values, ui, fluid: fluidStore, okIdle: 1 })); } catch (e) { /* storage full or blocked */ }
@@ -429,6 +453,49 @@
     queueThumb(prev);
     queueThumb(id);
   }
+
+  /* ── undo / redo ── */
+  const undoBtn = document.getElementById('undo');
+  const redoBtn = document.getElementById('redo');
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  undoBtn.title = isMac ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)';
+  redoBtn.title = isMac ? 'Redo (⇧⌘Z)' : 'Redo (Ctrl+Shift+Z)';
+  function syncHistory() {
+    undoBtn.setAttribute('aria-disabled', String(!hist.past.length));
+    redoBtn.setAttribute('aria-disabled', String(!hist.future.length));
+  }
+  function travel(from, to) {
+    if (recording || interacting > 0) return;
+    recordHistory(); /* a change made a moment ago counts as its own step */
+    if (!hist[from].length) return;
+    const target = hist[from].pop();
+    hist[to].push(hist.now);
+    const s = JSON.parse(target);
+    if (renderer) {
+      try { renderer.prepare(s.values.style); } catch (err) { showError(err); }
+    }
+    const shared = [...SHARED].some((k) => values[k] !== s.values[k]);
+    const prev = values.style;
+    fluidStore = s.fluid;
+    Object.assign(values, s.values);
+    setFluidDefaults(values.style);
+    panel.set(values);
+    panel.setStyle(values.style);
+    stylePicker.set(values.style);
+    dock.set(values.style);
+    if (values.style !== prev) dock.reveal(values.style);
+    syncTransparent();
+    updateVideoNote();
+    hist.now = snapshot();
+    syncHistory();
+    dirty = true;
+    save();
+    if (shared) queueAllThumbs(); else { queueThumb(prev); queueThumb(values.style); }
+  }
+  const undo = () => travel('past', 'future');
+  const redo = () => travel('future', 'past');
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
 
   function syncTransparent() { document.body.classList.toggle('is-transparent', !!values.transparent); }
   syncTransparent();
@@ -680,6 +747,7 @@
     });
   });
   setAgentState(values.state);
+  hist.now = snapshot(); /* the starting point: loading and setup are not undoable */
 
   /* ── transport ── */
   function setPlaying(p) {
@@ -719,16 +787,27 @@
   /* ── licences & credits: a modal dialog, so it takes no room in the panel ── */
   const creditsDialog = document.getElementById('credits-dialog');
   window.OrbPanel.buildCredits(document.getElementById('credits-body'), CREDITS);
-  document.getElementById('credits-btn').addEventListener('click', () => creditsDialog.showModal());
+  let creditsOpener = null;
+  document.querySelectorAll('[data-credits]').forEach((b) => b.addEventListener('click', () => { creditsOpener = b; creditsDialog.showModal(); }));
   document.getElementById('credits-close').addEventListener('click', () => creditsDialog.close());
   /* a click on the backdrop (outside the box) closes it */
   creditsDialog.addEventListener('click', (e) => { if (e.target === creditsDialog) creditsDialog.close(); });
-  creditsDialog.addEventListener('close', () => document.getElementById('credits-btn').focus());
+  creditsDialog.addEventListener('close', () => { if (creditsOpener) creditsOpener.focus(); });
 
   window.addEventListener('keydown', (e) => {
     if (creditsDialog.open) return;
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    /* text fields keep their own undo; the colour picker swatch isn't one */
+    const textField = typing && !['color', 'file'].includes(t.type);
+    if (!textField && !e.altKey && (e.metaKey || e.ctrlKey)) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' || (k === 'y' && e.ctrlKey)) {
+        e.preventDefault();
+        if (k === 'y' || e.shiftKey) redo(); else undo();
+        return;
+      }
+    }
     if (typing || recording || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
     else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); setPanelOpen(!ui.panelOpen); }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orb Tool</title>
-<link rel="stylesheet" href="styles.css?v=1798544586">
+<link rel="stylesheet" href="styles.css?v=1798544782">
 </head>
 <body>
 <canvas id="orb" aria-label="Animated orb. Drag to rotate."></canvas>
@@ -29,7 +29,12 @@
 </button>
 
 <aside class="dock" id="dock" aria-label="Styles">
-  <header class="panel-top"><span class="panel-title">Styles</span></header>
+  <header class="panel-top">
+    <span class="panel-title">Orb tool</span>
+    <button type="button" class="icon-btn" data-credits aria-haspopup="dialog" aria-label="Licences and credits" title="Licences and credits">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="5.1" r=".85" fill="currentColor"/></svg>
+    </button>
+  </header>
   <div class="dock-body" id="dock-body"></div>
 </aside>
 
@@ -45,8 +50,14 @@
 
 <aside class="panel" id="panel" aria-label="Orb controls">
   <header class="panel-top">
-    <span class="panel-title">Orb tool</span>
-    <button type="button" class="icon-btn panel-credits-btn" id="credits-btn" aria-haspopup="dialog" aria-label="Licences and credits" title="Licences and credits">
+    <span class="panel-title">Controls</span>
+    <button type="button" class="icon-btn" id="undo" aria-label="Undo" aria-disabled="true">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3M2.5 6h7a3.5 3.5 0 0 1 0 7H6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="redo" aria-label="Redo" aria-disabled="true">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10.5 3l3 3-3 3M13.5 6h-7a3.5 3.5 0 0 0 0 7h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="icon-btn narrow-only" data-credits aria-haspopup="dialog" aria-label="Licences and credits" title="Licences and credits">
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="5.1" r=".85" fill="currentColor"/></svg>
     </button>
     <button type="button" class="icon-btn" id="panel-hide" aria-label="Hide panel (H)" title="Hide panel (H)">
@@ -117,13 +128,13 @@
 <pre class="gl-error" id="gl-error" hidden></pre>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="orbkit-orbs.js?v=1798544586"></script>
-<script src="orb-fluids.js?v=1798544586"></script>
-<script src="orb-styles.js?v=1798544586"></script>
-<script src="orb.js?v=1798544586"></script>
-<script src="audio.js?v=1798544586"></script>
-<script src="panel.js?v=1798544586"></script>
-<script src="export.js?v=1798544586"></script>
-<script src="app.js?v=1798544586"></script>
+<script src="orbkit-orbs.js?v=1798544782"></script>
+<script src="orb-fluids.js?v=1798544782"></script>
+<script src="orb-styles.js?v=1798544782"></script>
+<script src="orb.js?v=1798544782"></script>
+<script src="audio.js?v=1798544782"></script>
+<script src="panel.js?v=1798544782"></script>
+<script src="export.js?v=1798544782"></script>
+<script src="app.js?v=1798544782"></script>
 </body>
 </html>
