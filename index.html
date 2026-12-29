@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orb Tool</title>
+<link rel="stylesheet" href="styles.css?v=1798544586">
+</head>
+<body>
+<canvas id="orb" aria-label="Animated orb. Drag to rotate."></canvas>
+
+<div class="transport" id="transport">
+  <button type="button" class="play-btn" id="play" aria-label="Pause (Space)">
+    <svg class="i-pause" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"/></svg>
+    <svg class="i-play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+  </button>
+  <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress"></div></div>
+  <span class="time" id="time">0.0s / 12s</span>
+</div>
+
+<div class="state-bar" id="state-bar" role="radiogroup" aria-label="Agent state">
+  <button type="button" role="radio" class="state-btn" data-state="idle" title="Idle (1): resting, the look you designed">Idle</button>
+  <button type="button" role="radio" class="state-btn" data-state="thinking" title="Thinking (2): restless, computing">Thinking</button>
+  <button type="button" role="radio" class="state-btn" data-state="speaking" title="Speaking (3): answering, speech-shaped energy">Speaking</button>
+</div>
+
+<button type="button" class="panel-show" id="panel-show" aria-label="Show panel (H)" title="Show panel (H)">
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3"/></svg>
+</button>
+
+<aside class="dock" id="dock" aria-label="Styles">
+  <header class="panel-top"><span class="panel-title">Styles</span></header>
+  <div class="dock-body" id="dock-body"></div>
+</aside>
+
+<dialog class="credits-dialog" id="credits-dialog" aria-labelledby="credits-title">
+  <header class="credits-head">
+    <h2 class="credits-title" id="credits-title">Licences &amp; credits</h2>
+    <button type="button" class="icon-btn" id="credits-close" aria-label="Close">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+  <div class="credits-body" id="credits-body"></div>
+</dialog>
+
+<aside class="panel" id="panel" aria-label="Orb controls">
+  <header class="panel-top">
+    <span class="panel-title">Orb tool</span>
+    <button type="button" class="icon-btn panel-credits-btn" id="credits-btn" aria-haspopup="dialog" aria-label="Licences and credits" title="Licences and credits">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="5.1" r=".85" fill="currentColor"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="panel-hide" aria-label="Hide panel (H)" title="Hide panel (H)">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3"/><path d="M11.5 6.5 13 8l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>
+    </button>
+  </header>
+  <div class="style-picker" id="style-picker"></div>
+  <div class="panel-scroll" id="sections"></div>
+  <footer class="panel-actions">
+    <button type="button" class="action-btn" id="reset-all">Reset all</button>
+    <button type="button" class="action-btn is-primary" id="export-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="export-pop">
+      Export
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
+    <div class="export-pop" id="export-pop" role="dialog" aria-label="Export" hidden>
+      <div class="seg" role="tablist" aria-label="Export type">
+        <button type="button" role="tab" class="seg-btn" data-tab="image" aria-selected="true">Image</button>
+        <button type="button" role="tab" class="seg-btn" data-tab="video" aria-selected="false">Video</button>
+        <button type="button" role="tab" class="seg-btn" data-tab="code" aria-selected="false">Code</button>
+      </div>
+
+      <div class="export-tab" data-panel="image" role="tabpanel">
+        <label class="field">
+          <span class="label">Size</span>
+          <select class="select" id="image-size">
+            <option value="1080x1080">1080 × 1080</option>
+            <option value="2048x2048" selected>2048 × 2048</option>
+            <option value="1920x1080">1920 × 1080</option>
+            <option value="3840x2160">3840 × 2160</option>
+          </select>
+        </label>
+        <p class="note">PNG of the current frame.</p>
+        <button type="button" class="wide-btn is-primary" id="export-image">Download PNG</button>
+      </div>
+
+      <div class="export-tab" data-panel="video" role="tabpanel" hidden>
+        <label class="field">
+          <span class="label">Size</span>
+          <select class="select" id="video-size">
+            <option value="720x720">720 × 720</option>
+            <option value="1080x1080" selected>1080 × 1080</option>
+            <option value="1920x1080">1920 × 1080</option>
+          </select>
+        </label>
+        <p class="note" id="video-note">Records one seamless loop in real time.</p>
+        <button type="button" class="wide-btn is-primary" id="export-video">Record loop</button>
+      </div>
+
+      <div class="export-tab" data-panel="code" role="tabpanel" hidden>
+        <p class="note">One self-contained HTML file with your current settings. Open it, drop it in an iframe, or paste it into a page.</p>
+        <div class="btn-pair">
+          <button type="button" class="wide-btn" id="export-code-copy">Copy code</button>
+          <button type="button" class="wide-btn is-primary" id="export-code-dl">Download .html</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+</aside>
+
+<div class="rec" id="rec" role="status" aria-live="polite" hidden>
+  <span class="rec-dot" aria-hidden="true"></span>
+  <span id="rec-label">Recording loop</span>
+  <div class="rec-bar" aria-hidden="true"><div class="rec-fill" id="rec-fill"></div></div>
+  <button type="button" class="rec-cancel" id="rec-cancel">Cancel</button>
+</div>
+
+<pre class="gl-error" id="gl-error" hidden></pre>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="orbkit-orbs.js?v=1798544586"></script>
+<script src="orb-fluids.js?v=1798544586"></script>
+<script src="orb-styles.js?v=1798544586"></script>
+<script src="orb.js?v=1798544586"></script>
+<script src="audio.js?v=1798544586"></script>
+<script src="panel.js?v=1798544586"></script>
+<script src="export.js?v=1798544586"></script>
+<script src="app.js?v=1798544586"></script>
+</body>
+</html>
