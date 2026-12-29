@@ -228,7 +228,9 @@ uniform float uGlass;
 uniform vec3  uRipple;          /* travelling-wave phases (cycles) */
 uniform vec2  uFlicker;         /* walks a closed circle each loop */
 
-#define LINKS 14
+#define LINKS 12
+#define ROOT 0.13    /* filaments start inside the core... */
+#define REACH 0.93   /* ...and stop just short of the glass, so nothing leaves the globe */
 
 /* two axes across the view ray: seen along the ray, a 3D curve is a flat drawing */
 vec3 axA, axB, eye;
@@ -243,59 +245,56 @@ vec2 linkGap(vec2 a, vec2 b) {
 
 vec4 rnd4(float n) { return fract(sin(vec4(n, n + 17.3, n + 41.9, n + 73.7) * 12.9898) * 24634.6345); }
 
-/* One filament. Its heading wanders with three waves that run outward along it and is
-   re-normalised, so the tip always lands on the glass. dir, u, v are at right angles, which
-   lets the whole curve be drawn from their flattened copies. */
-const vec3 WAVES_X = vec3(0.55, 1.15, 2.0);
-const vec3 WAVES_Y = vec3(0.7, 0.95, 1.8);
-vec2 wander(vec3 sx, vec3 sy, vec4 r, float s, float fork) {
-  vec2 o = vec2(dot(sx, vec3(0.20, 0.10, 0.04)), dot(sy, vec3(0.20, 0.10, 0.04))) * (0.35 + 0.65 * s);
-  float split = max(s - 0.55, 0.0);
-  split *= split * 2.6;                 /* leaves the main strand along its tangent */
-  return o + fork * split * vec2(0.7 + r.w * 0.5, r.z - 0.5);
-}
+/* One filament. Its heading wanders with two slow waves that run outward along it, plus a
+   faint tremble, and is re-normalised so s is always the distance from the centre. dir, u, v
+   are at right angles, which lets the whole curve be drawn from their flattened copies. */
+const vec3 WAVES_X = vec3(0.45, 0.9, 2.1);
+const vec3 WAVES_Y = vec3(0.55, 1.05, 1.9);
+const vec3 SWAY = vec3(0.10, 0.045, 0.014);
 vec3 waveX(vec4 r, float s) { return TAU * (WAVES_X * s - uRipple + r.xyz); }
 vec3 waveY(vec4 r, float s) { return TAU * (WAVES_Y * s - uRipple + r.wxy + 0.37); }
 
 vec3 strandTip(vec3 dir, vec3 u, vec3 v, vec4 r) {
-  vec2 o = wander(sin(waveX(r, 1.0)), sin(waveY(r, 1.0)), r, 1.0, 0.0);
-  return normalize(dir + u * o.x + v * o.y);
+  return normalize(dir + u * dot(sin(waveX(r, REACH)), SWAY) + v * dot(sin(waveY(r, REACH)), SWAY));
 }
 
-/* glow of one curve between radii s0 and s1: x = light, y = radius of the closest point.
+/* glow of one filament: x = light, y = distance from the centre at the closest point.
    The waves are stepped along the curve by rotating (sin, cos) pairs, one sine per wave. */
-vec2 strandGlow(mat3 flat3, vec2 mid, vec4 r, float s0, float s1, float links, float fork, float width) {
-  float ds = (s1 - s0) / links;
-  vec3 wx = waveX(r, s0), wy = waveY(r, s0);
+vec2 strandGlow(mat3 flat3, vec2 mid, vec4 r, float width) {
+  float ds = (REACH - ROOT) / float(LINKS);
+  vec3 wx = waveX(r, ROOT), wy = waveY(r, ROOT);
   vec3 sx = sin(wx), cx = cos(wx), sy = sin(wy), cy = cos(wy);
   vec3 dx = TAU * WAVES_X * ds, dy = TAU * WAVES_Y * ds;
   vec3 sdx = sin(dx), cdx = cos(dx), sdy = sin(dy), cdy = cos(dy);
-  vec2 o = wander(sx, sy, r, s0, fork);
-  vec2 a = mid + (flat3 * vec3(1.0, o)).xy * s0 * inversesqrt(1.0 + dot(o, o));
-  float gap = 1e3, at = s0;
+  vec2 o = vec2(dot(sx, SWAY), dot(sy, SWAY));
+  vec2 a = mid + (flat3 * vec3(1.0, o)).xy * ROOT * inversesqrt(1.0 + dot(o, o));
+  float best = 0.0, at = ROOT;
   for (int i = 1; i <= LINKS; i++) {
-    if (float(i) > links) break;
     vec3 t = sx * cdx + cx * sdx; cx = cx * cdx - sx * sdx; sx = t;
     t = sy * cdy + cy * sdy; cy = cy * cdy - sy * sdy; sy = t;
-    float s = s0 + ds * float(i);
-    o = wander(sx, sy, r, s, fork);
+    float s = ROOT + ds * float(i);
+    o = vec2(dot(sx, SWAY), dot(sy, SWAY));
     vec2 b = mid + (flat3 * vec3(1.0, o)).xy * s * inversesqrt(1.0 + dot(o, o));
     vec2 g = linkGap(a, b);
-    if (g.x < gap) { gap = g.x; at = s - ds * (1.0 - g.y); }
+    /* the brightest link wins, so a filament folding over itself never shows a seam.
+       flared where it leaves the core and again where it meets the glass */
+    float here = s - ds * (1.0 - g.y);
+    float w = width * (1.0 + 1.0 * smoothstep(0.36, 0.14, here) + 0.8 * smoothstep(0.82, REACH, here));
+    float near1 = 1.0 / (1.0 + g.x * g.x / (w * w * 3.2));
+    near1 *= near1;
+    float lit = (near1 * near1 * 0.85 + near1 * 0.16) * smoothstep(0.12, 0.38, here);
+    if (lit > best) { best = lit; at = here; }
     a = b;
   }
-  float w = width * mix(1.5, 0.8, smoothstep(0.1, 0.7, at));
-  float line = exp(-gap * gap / (w * w));
-  float aura = w * w / (gap * gap + w * w * 2.5) * exp(-gap * 7.0);
-  return vec2(line * 0.85 + aura * mix(0.22, 0.5, smoothstep(0.1, 0.5, at)), at);
+  return vec2(best, at);
 }
 
 /* wispy veil on the sphere: noise folded into thin ridges, read through a bent domain */
 float veil(vec3 n, float way) {
   vec3 drift = uSwirlFlow * vec3(way, 1.0, -way);
-  vec3 q = n * uSwirlDetail * 1.15 + drift * 0.55 + way * 7.7;
+  vec3 q = n * uSwirlDetail * 0.72 + drift * 0.55 + way * 7.7;
   vec3 bend = vec3(noise3(q * 0.9 + 3.1), noise3(q * 0.9 + 19.4), noise3(q * 0.9 + 42.8)) - 0.5;
-  q += bend * 2.6;
+  q += bend * 2.0;
   float sum = 0.0, amp = 1.0, total = 0.0;
   for (int i = 0; i < 7; i++) {
     float on = clamp(uSwirlOctaves - float(i), 0.0, 1.0);
@@ -307,23 +306,25 @@ float veil(vec3 n, float way) {
     amp *= 0.55;
   }
   sum /= total;
-  return pow(smoothstep(0.35, 1.0, sum), 2.0) * 1.7;
+  /* let it gather in patches instead of covering the whole globe */
+  float patchy = smoothstep(0.46, 0.78, noise3(n * 1.7 + drift * 0.35 + way * 3.3));
+  return pow(smoothstep(0.30, 1.0, sum), 2.0) * (0.25 + 1.6 * patchy);
 }
 
 vec4 shade(vec3 ro, vec3 rd) {
+  /* everything lives inside the glass: past the edge there is nothing to draw */
+  vec2 hit = sphereHit(ro, rd, 1.0);
+  if (hit.x < 0.0) return vec4(0.0);
   float edge = rayEdge(ro, rd);
-  if (edge > 1.35) return vec4(0.0);
-  float cover = coverage(edge, 1.0);
+  float cover = min(coverage(edge, 1.0) * 2.0 - 1.0, 1.0);
   eye = ro;
   axA = normalize(cross(rd, abs(rd.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
   axB = cross(rd, axA);
   vec2 mid = flatten3(vec3(0.0));
 
-  vec2 hit = sphereHit(ro, rd, 1.0);
-  bool inside = hit.x > 0.0;
-  vec3 near = inside ? ro + rd * hit.x : vec3(0.0);
-  vec3 far = inside ? ro + rd * hit.y : vec3(0.0);
-  float facing = inside ? clamp(-dot(near, rd), 0.0, 1.0) : 0.0;
+  vec3 near = ro + rd * hit.x;
+  vec3 far = ro + rd * hit.y;
+  float facing = clamp(-dot(near, rd), 0.0, 1.0);
 
   vec3 light = vec3(0.0);
   /* never thinner than a pixel (it would break into dots): dim it instead */
@@ -347,53 +348,46 @@ vec4 shade(vec3 ro, vec3 rd) {
 
     /* skip filaments whose straight chord is nowhere near this pixel */
     vec2 end = flatten3(dir);
-    float off = linkGap(mid, end).x;
-    if (off > 0.8) continue;
     u = normalize(cross(dir, axis));
     v = cross(dir, u);
-
-    mat3 flat3 = mat3(vec3(end - mid, 0.0), vec3(flatten3(u) - mid, 0.0), vec3(flatten3(v) - mid, 0.0));
     vec2 g = vec2(0.0, 1.0);
-    if (off < 0.56) g = strandGlow(flat3, mid, r, 0.09, 1.0, float(LINKS), 0.0, width);
-    if (r.y > 0.35 && linkGap(mix(mid, end, 0.55), end).x < 0.75) {
-      vec2 g2 = strandGlow(flat3, mid, r, 0.55, 1.0, 7.0, r.x > 0.5 ? 1.0 : -1.0, width * 0.75);
-      if (g2.x * 0.8 > g.x) g = vec2(g2.x * 0.8, g2.y);
+    if (linkGap(mid, end).x < 0.4) {
+      mat3 flat3 = mat3(vec3(end - mid, 0.0), vec3(flatten3(u) - mid, 0.0), vec3(flatten3(v) - mid, 0.0));
+      g = strandGlow(flat3, mid, r, width);
     }
 
     /* shimmer: every filament reads its own patch of noise along the flicker circle */
-    float shimmer = 0.55 + 0.9 * noise2(uFlicker + r.zw * 57.0 + g.y * 1.5);
+    float shimmer = 0.65 + 0.7 * noise2(uFlicker + r.zw * 57.0 + g.y * 1.5);
 
-    vec3 tint = mix(vec3(0.62, 0.42, 1.0), vec3(0.24, 0.27, 1.0), smoothstep(0.08, 0.4, g.y));
-    tint = mix(tint, vec3(0.95, 0.24, 0.85), smoothstep(0.6, 1.0, g.y));
-    vec3 glow = tint * g.x + vec3(0.6, 0.6, 0.75) * pow(g.x, 4.0) * 0.4;
+    /* violet at the core, blue along the way, pink where it lands */
+    vec3 tint = mix(vec3(0.78, 0.36, 0.86), vec3(0.22, 0.27, 1.0), smoothstep(0.20, 0.40, g.y));
+    tint = mix(tint, vec3(0.92, 0.36, 0.90), smoothstep(0.74, REACH, g.y));
+    vec3 glow = tint * g.x + vec3(0.40, 0.44, 0.50) * pow(g.x, 3.0) * 0.35;
 
-    /* the discharge spreads where the tip meets the glass */
+    /* the discharge spreads over the glass where the tip meets it */
     vec3 tip = strandTip(dir, u, v, r);
-    float pad = 0.0;
-    if (inside) pad = exp((dot(near, tip) - 1.0) * 90.0) * 0.6 + exp((dot(far, tip) - 1.0) * 90.0) * 0.3;
-    else pad = exp(-length(flatten3(tip)) * 11.0) * 0.4;
-    glow += vec3(0.95, 0.28, 0.85) * pad * 0.75;
+    float a = 1.0 - dot(near, tip), b = 1.0 - dot(far, tip);
+    glow += vec3(0.86, 0.22, 0.74) * (exp(-a * 75.0) * 0.50 + exp(-a * 24.0) * 0.07
+                                    + exp(-b * 75.0) * 0.28 + exp(-b * 24.0) * 0.03);
 
     light += glow * shimmer * thin;
   }
-  /* the electrode in the middle */
-  float core = edge / 0.13;
-  light += vec3(0.80, 0.45, 1.0) * (exp(-core * core) * 0.75 + 0.10 / (1.0 + core * core * 0.8)) * step(0.5, uRayCount);
+  /* the electrode in the middle: a soft magenta ball */
+  float core = edge / 0.21;
+  light += (vec3(0.62, 0.20, 0.52) * exp(-core * core * core * 0.9) * 0.62
+          + vec3(0.55, 0.18, 0.55) * 0.07 / (1.0 + core * core)) * step(0.5, uRayCount);
   light = max(hueRotate(light, uRayHue), 0.0) * uRayBrightness * 0.85;
-  if (!inside) light *= exp(-(edge - 1.0) * 16.0);
 
-  if (inside) {
-    float limb = pow(1.0 - facing, 2.2);
-    light += uFrontGlow * veil(near, 1.0) * (0.35 + 1.3 * limb) * uShellIntensity;
-    light += uBackGlow * veil(far, -1.0) * (0.22 + 0.6 * limb) * uShellIntensity;
-    light += (uFrontGlow + uBackGlow) * 0.22 * pow(1.0 - facing, 5.0) * uShellIntensity * cover;
-    float F = studioFresnel(facing, 0.04, 0.05);
-    light += toSrgb(studioEnv(toWorld(reflect(rd, near)), 0.05) * F) * uGlass * cover;
-  }
+  float limb = pow(1.0 - facing, 2.2);
+  light += uFrontGlow * veil(near, 1.0) * (0.35 + 1.3 * limb) * uShellIntensity;
+  light += uBackGlow * veil(far, -1.0) * (0.16 + 0.5 * limb) * uShellIntensity;
+  light += (uFrontGlow + uBackGlow) * 0.22 * pow(1.0 - facing, 5.0) * uShellIntensity;
+  float F = studioFresnel(facing, 0.04, 0.05);
+  light += toSrgb(studioEnv(toWorld(reflect(rd, near)), 0.05) * F) * uGlass;
 
   /* roll highlights off softly instead of clipping them */
   light *= uExposure;
-  light = 1.0 - exp(-light * 1.1);
+  light = (1.0 - exp(-light * 1.1)) * max(cover, 0.0);
   return vec4(light, max(light.r, max(light.g, light.b)));
 }
 `;
