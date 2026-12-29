@@ -7,7 +7,6 @@
   const DOCK_W = 232;
   const FL = Core.fluids;
   const OK = Core.orbkit || [];
-  const OK_IDS = OK.map((o) => o.id);
   const okKey = (id, k) => 'k_' + id + '_' + k;
   /* Orbkit shows an orb's idle preset when nothing is overridden, so that is the panel default */
   const okIdle = (o, p) => (o.statePresets.idle && o.statePresets.idle[p.key] !== undefined ? o.statePresets.idle[p.key] : p.default);
@@ -425,11 +424,7 @@
   panel.setStyle(values.style);
   /* compact picker for narrow windows; the left dock replaces it on wide ones */
   const stylePicker = window.OrbPanel.buildStylePicker(document.getElementById('style-picker'), STYLES, values.style, setStyle);
-  const dock = window.OrbPanel.buildStyleDock(document.getElementById('dock-body'), [
-    { title: 'Studio', styles: STYLES.filter((x) => !isFluid(x.id) && !OK_IDS.includes(x.id)) },
-    { title: 'Glass liquid', styles: STYLES.filter((x) => isFluid(x.id)) },
-    { title: 'Orbkit', styles: STYLES.filter((x) => OK_IDS.includes(x.id)) },
-  ], values.style, setStyle);
+  const dock = window.OrbPanel.buildStyleDock(document.getElementById('dock-body'), STYLES, values.style, setStyle);
   function setStyle(id) {
     if (id === values.style) return;
     if (renderer) {

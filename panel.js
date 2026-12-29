@@ -301,44 +301,39 @@
     return { set };
   }
 
-  /* Left dock: style cards with a rendered preview, in titled groups. One radio group;
+  /* Left dock: style cards with a rendered preview. One radio group;
      arrows move through every card (left/right by one, up/down by a row of two). */
-  function buildStyleDock(root, groups, current, onChange) {
+  function buildStyleDock(root, styles, current, onChange) {
     const all = [];
     const cards = {};
-    const radios = el('div', 'dock-groups');
+    const radios = el('div', 'dock-grid');
     radios.setAttribute('role', 'radiogroup');
     radios.setAttribute('aria-label', 'Style');
-    groups.forEach((g) => {
-      const head = el('h2', 'dock-head', g.title);
-      const grid = el('div', 'dock-grid');
-      g.styles.forEach((s) => {
-        const b = el('button', 'style-card');
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-label', s.label);
-        b.title = s.tip || '';
-        const thumb = el('span', 'style-thumb');
-        const img = document.createElement('img');
-        img.alt = '';
-        img.decoding = 'async';
-        thumb.appendChild(img);
-        b.append(thumb, el('span', 'style-name', s.label));
-        b.addEventListener('click', () => onChange(s.id));
-        b.addEventListener('keydown', (e) => {
-          const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
-          if (!step) return;
-          e.preventDefault();
-          const i = all.indexOf(s);
-          const next = all[Math.min(all.length - 1, Math.max(0, i + step))];
-          onChange(next.id);
-          cards[next.id].btn.focus();
-        });
-        grid.appendChild(b);
-        all.push(s);
-        cards[s.id] = { btn: b, img };
+    styles.forEach((s) => {
+      const b = el('button', 'style-card');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', s.label);
+      b.title = s.tip || '';
+      const thumb = el('span', 'style-thumb');
+      const img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      thumb.appendChild(img);
+      b.append(thumb, el('span', 'style-name', s.label));
+      b.addEventListener('click', () => onChange(s.id));
+      b.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const i = all.indexOf(s);
+        const next = all[Math.min(all.length - 1, Math.max(0, i + step))];
+        onChange(next.id);
+        cards[next.id].btn.focus();
       });
-      radios.append(head, grid);
+      radios.appendChild(b);
+      all.push(s);
+      cards[s.id] = { btn: b, img };
     });
     root.appendChild(radios);
     function set(id) {
